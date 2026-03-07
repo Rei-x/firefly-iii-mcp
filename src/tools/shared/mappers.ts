@@ -79,7 +79,12 @@ export const mapTransactionSplit = (split: Record<string, unknown>) =>
 export const mapTransaction = (attrs: Record<string, unknown>) => ({
   ...pick(attrs, ["created_at", "group_title"]),
   transactions: Array.isArray(attrs.transactions)
-    ? (attrs.transactions as Record<string, unknown>[]).map(mapTransactionSplit)
+    ? attrs.transactions
+        .filter(
+          (t): t is Record<string, unknown> =>
+            typeof t === "object" && t !== null
+        )
+        .map(mapTransactionSplit)
     : [],
 });
 
@@ -208,7 +213,9 @@ const SUMMARY_KEYS = [
 ];
 
 export const mapBasicSummary = (data: Record<string, unknown>) => {
-  const entries = Object.values(data) as Record<string, unknown>[];
+  const entries = Object.values(data).filter(
+    (e): e is Record<string, unknown> => typeof e === "object" && e !== null
+  );
   return entries.map((e) => pick(e, SUMMARY_KEYS));
 };
 

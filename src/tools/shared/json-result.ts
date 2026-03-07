@@ -51,5 +51,8 @@ export const mappedApiResult = <T>(
       isError: true as const,
     };
   }
-  return jsonResult(mapper(result.data as T));
+  if (result.data === undefined) {
+    return jsonResult(null);
+  }
+  return jsonResult(mapper(result.data));
 };

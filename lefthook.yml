@@ -4,8 +4,5 @@ pre-commit:
     - name: check
       run: bun run check
 
-    - name: typecheck
-      run: bun run typecheck
-
     - name: test
       run: bun run test

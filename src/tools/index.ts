@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
-import type { Client } from "#client/client/types.gen";
+import type { Client } from "@/client/client/types.gen";
 
 import { registerAccountTools } from "./accounts";
 import { registerCategoryTools } from "./categories";

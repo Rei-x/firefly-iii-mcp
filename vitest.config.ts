@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export default defineWorkersConfig({
   resolve: {
     alias: {
-      "#client": path.resolve(__dirname, "src/client"),
+      "@": path.resolve(__dirname, "src"),
     },
   },
   test: {

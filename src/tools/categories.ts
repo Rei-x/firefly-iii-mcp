@@ -1,13 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
-import type { Client } from "#client/client/types.gen";
+import type { Client } from "@/client/client/types.gen";
 import {
   listCategory,
   listTransactionByCategory,
   storeCategory,
   updateCategory,
-} from "#client/sdk.gen";
+} from "@/client/sdk.gen";
 
 import { mappedApiResult } from "./shared/json-result";
 import {

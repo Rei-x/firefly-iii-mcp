@@ -1,12 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
-import type { Client } from "#client/client/types.gen";
+import type { Client } from "@/client/client/types.gen";
 import {
   getBasicSummary,
   insightExpenseCategory,
   insightIncomeCategory,
-} from "#client/sdk.gen";
+} from "@/client/sdk.gen";
 
 import { mappedApiResult } from "./shared/json-result";
 import { mapBasicSummary, mapInsightGroup } from "./shared/mappers";
