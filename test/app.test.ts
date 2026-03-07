@@ -1,5 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { env } from "cloudflare:test";
 
 // eslint-disable-next-line import/no-relative-parent-imports
@@ -22,11 +23,22 @@ const connectMcpClient = async () => {
   return client;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const parseToolResult = (result: any) => {
-  const content = result.content[0] as { type: string; text: string };
-  expect(content.type).toBe("text");
-  return JSON.parse(content.text);
+const asCallToolResult = (result: unknown): CallToolResult =>
+  result as CallToolResult;
+
+const getTextContent = (result: CallToolResult): string => {
+  const [item] = result.content;
+  if (item && "text" in item) {
+    return item.text;
+  }
+  throw new Error(`Expected text content, got ${item?.type}`);
+};
+
+const parseToolResult = (result: CallToolResult) => {
+  const [item] = result.content;
+  expect(item).toBeDefined();
+  expect(item?.type).toBe("text");
+  return JSON.parse(getTextContent(result));
 };
 
 describe("mcp server — handshake & schema", () => {
@@ -158,10 +170,9 @@ describe("mcp server — annotations", () => {
 describe("mcp server — tool invocations", () => {
   it("list-accounts returns real data", async () => {
     const client = await connectMcpClient();
-    const result = await client.callTool({
-      arguments: {},
-      name: "list-accounts",
-    });
+    const result = asCallToolResult(
+      await client.callTool({ arguments: {}, name: "list-accounts" })
+    );
 
     expect(result.content).toHaveLength(1);
     const parsed = parseToolResult(result);
@@ -174,10 +185,12 @@ describe("mcp server — tool invocations", () => {
 
   it("list-accounts with type filter", async () => {
     const client = await connectMcpClient();
-    const result = await client.callTool({
-      arguments: { type: "asset" },
-      name: "list-accounts",
-    });
+    const result = asCallToolResult(
+      await client.callTool({
+        arguments: { type: "asset" },
+        name: "list-accounts",
+      })
+    );
 
     const parsed = parseToolResult(result);
     expect(parsed).toHaveProperty("data");
@@ -188,32 +201,34 @@ describe("mcp server — tool invocations", () => {
 
   it("list-transactions returns real data", async () => {
     const client = await connectMcpClient();
-    const result = await client.callTool({
-      arguments: { page: 1 },
-      name: "list-transactions",
-    });
+    const result = asCallToolResult(
+      await client.callTool({
+        arguments: { page: 1 },
+        name: "list-transactions",
+      })
+    );
 
     expect(result.content).toHaveLength(1);
-    const content = result.content as { text: string }[];
-    expect(content[0]?.text).toContain('"data"');
+    expect(getTextContent(result)).toContain('"data"');
 
     await client.close();
   });
 
   it("list-transactions with filters", async () => {
     const client = await connectMcpClient();
-    const result = await client.callTool({
-      arguments: {
-        end: "2026-03-07",
-        page: 1,
-        start: "2026-03-01",
-        type: "withdrawal",
-      },
-      name: "list-transactions",
-    });
+    const result = asCallToolResult(
+      await client.callTool({
+        arguments: {
+          end: "2026-03-07",
+          page: 1,
+          start: "2026-03-01",
+          type: "withdrawal",
+        },
+        name: "list-transactions",
+      })
+    );
 
-    const content = result.content as { text: string }[];
-    expect(content[0]?.text).toContain('"data"');
+    expect(getTextContent(result)).toContain('"data"');
 
     await client.close();
   });
