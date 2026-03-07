@@ -7,13 +7,19 @@ import { cors } from "hono/cors";
 import { createClient } from "./client/client/client.gen";
 import type { Client } from "./client/client/types.gen";
 import type { AppEnv } from "./env";
+import { SERVER_INSTRUCTIONS } from "./instructions";
 import { registerAllTools } from "./tools";
 
 export const getServer = (fireflyClient: Client) => {
-  const server = new McpServer({
-    name: "firefly-iii",
-    version: "1.0.0",
-  });
+  const server = new McpServer(
+    {
+      name: "firefly-iii",
+      version: "1.0.0",
+    },
+    {
+      instructions: SERVER_INSTRUCTIONS,
+    }
+  );
 
   registerAllTools(server, fireflyClient);
 
@@ -33,7 +39,7 @@ export const createApp = () => {
       ],
       allowMethods: ["GET", "POST", "DELETE", "OPTIONS"],
       exposeHeaders: ["mcp-session-id", "mcp-protocol-version"],
-      origin: "*",
+      origin: (origin) => origin,
     })
   );
 

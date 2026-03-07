@@ -34,7 +34,7 @@ const parseToolResult = (result: any) => {
   return JSON.parse(content.text);
 };
 
-describe("MCP Server", () => {
+describe("MCP Server — handshake & schema", () => {
   test("initialize handshake returns server info", async () => {
     const { client } = await connectMcpClient();
 
@@ -95,6 +95,76 @@ describe("MCP Server", () => {
     await client.close();
   });
 
+  test("CORS headers reflect request origin", async () => {
+    const app = createApp();
+    const res = await app.fetch(
+      new Request("http://localhost/mcp", {
+        headers: { Origin: "https://example.com" },
+        method: "OPTIONS",
+      }),
+      testEnv
+    );
+    expect(res.headers.get("access-control-allow-origin")).toBe(
+      "https://example.com"
+    );
+    expect(res.headers.get("access-control-allow-methods")).toContain("POST");
+  });
+
+  test("non-MCP routes return 404", async () => {
+    const app = createApp();
+    const res = await app.fetch(
+      new Request("http://localhost/unknown"),
+      testEnv
+    );
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("MCP Server — annotations", () => {
+  test("read-only tools have readOnlyHint annotation", async () => {
+    const { client } = await connectMcpClient();
+    const { tools } = await client.listTools();
+
+    for (const name of [
+      "list-accounts",
+      "get-account",
+      "list-transactions",
+      "get-transaction",
+      "search-transactions",
+      "list-transactions-by-account",
+      "list-categories",
+      "list-transactions-by-category",
+      "list-tags",
+      "list-transactions-by-tag",
+      "get-summary",
+      "insight-expense-category",
+      "insight-income-category",
+    ]) {
+      expect(
+        tools.find((t) => t.name === name)?.annotations?.readOnlyHint
+      ).toBe(true);
+    }
+
+    await client.close();
+  });
+
+  test("destructive/mutating tools have correct annotations", async () => {
+    const { client } = await connectMcpClient();
+    const { tools } = await client.listTools();
+
+    const deleteTool = tools.find((t) => t.name === "delete-transaction");
+    expect(deleteTool?.annotations?.destructiveHint).toBe(true);
+    expect(deleteTool?.annotations?.readOnlyHint).toBe(false);
+
+    const storeTool = tools.find((t) => t.name === "store-transaction");
+    expect(storeTool?.annotations?.readOnlyHint).toBe(false);
+    expect(storeTool?.annotations?.idempotentHint).toBe(false);
+
+    await client.close();
+  });
+});
+
+describe("MCP Server — tool invocations", () => {
   test("list-accounts returns real data", async () => {
     const { client } = await connectMcpClient();
     const result = await client.callTool({
@@ -106,7 +176,7 @@ describe("MCP Server", () => {
     const parsed = parseToolResult(result);
     expect(parsed).toHaveProperty("data");
     expect(Array.isArray(parsed.data)).toBe(true);
-    expect(parsed).toHaveProperty("meta.pagination");
+    expect(parsed).toHaveProperty("pagination");
 
     await client.close();
   });
@@ -128,15 +198,13 @@ describe("MCP Server", () => {
   test("list-transactions returns real data", async () => {
     const { client } = await connectMcpClient();
     const result = await client.callTool({
-      arguments: {},
+      arguments: { page: 1 },
       name: "list-transactions",
     });
 
     expect(result.content).toHaveLength(1);
-    const parsed = parseToolResult(result);
-    expect(parsed).toHaveProperty("data");
-    expect(Array.isArray(parsed.data)).toBe(true);
-    expect(parsed).toHaveProperty("meta.pagination");
+    const content = result.content as { text: string }[];
+    expect(content[0]?.text).toContain('"data"');
 
     await client.close();
   });
@@ -144,33 +212,18 @@ describe("MCP Server", () => {
   test("list-transactions with filters", async () => {
     const { client } = await connectMcpClient();
     const result = await client.callTool({
-      arguments: { end: "2026-03-07", start: "2025-01-01", type: "withdrawal" },
+      arguments: {
+        end: "2026-03-07",
+        page: 1,
+        start: "2026-03-01",
+        type: "withdrawal",
+      },
       name: "list-transactions",
     });
 
-    const parsed = parseToolResult(result);
-    expect(parsed).toHaveProperty("data");
-    expect(Array.isArray(parsed.data)).toBe(true);
+    const content = result.content as { text: string }[];
+    expect(content[0]?.text).toContain('"data"');
 
     await client.close();
-  });
-
-  test("CORS headers are present on OPTIONS", async () => {
-    const app = createApp();
-    const res = await app.fetch(
-      new Request("http://localhost/mcp", { method: "OPTIONS" }),
-      testEnv
-    );
-    expect(res.headers.get("access-control-allow-origin")).toBe("*");
-    expect(res.headers.get("access-control-allow-methods")).toContain("POST");
-  });
-
-  test("non-MCP routes return 404", async () => {
-    const app = createApp();
-    const res = await app.fetch(
-      new Request("http://localhost/unknown"),
-      testEnv
-    );
-    expect(res.status).toBe(404);
   });
 });

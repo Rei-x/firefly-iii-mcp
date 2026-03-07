@@ -8,7 +8,12 @@ import {
   listTransactionByAccount,
 } from "#client/sdk.gen";
 
-import { jsonResult } from "./shared/json-result";
+import { mappedApiResult } from "./shared/json-result";
+import {
+  mapAccountArray,
+  mapAccountSingle,
+  mapTransactionArray,
+} from "./shared/mappers";
 import { accountTypeFilter, transactionTypeFilter } from "./shared/schemas";
 
 export const registerAccountTools = (
@@ -18,7 +23,12 @@ export const registerAccountTools = (
   server.registerTool(
     "list-accounts",
     {
-      description: "List all accounts from Firefly III",
+      annotations: {
+        idempotentHint: true,
+        readOnlyHint: true,
+      },
+      description:
+        "List financial accounts (checking, savings, credit cards, loans, expense accounts, etc.). Use this to find account IDs needed by other tools, or to get current balances. Supports filtering by account type. Returns paginated results (50 per page).",
       inputSchema: {
         page: z
           .number()
@@ -33,14 +43,19 @@ export const registerAccountTools = (
         client: fireflyClient,
         query: { page: args.page, type: args.type },
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapAccountArray);
     }
   );
 
   server.registerTool(
     "get-account",
     {
-      description: "Get a single account by ID from Firefly III",
+      annotations: {
+        idempotentHint: true,
+        readOnlyHint: true,
+      },
+      description:
+        "Get detailed information about a single account by its ID, including current balance, currency, type, and account role. Use list-accounts first to find the account ID.",
       inputSchema: {
         id: z.string().describe("The ID of the account"),
       },
@@ -51,14 +66,19 @@ export const registerAccountTools = (
         client: fireflyClient,
         path: { id: args.id },
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapAccountSingle);
     }
   );
 
   server.registerTool(
     "list-transactions-by-account",
     {
-      description: "List transactions for a specific account",
+      annotations: {
+        idempotentHint: true,
+        readOnlyHint: true,
+      },
+      description:
+        "List transactions for a specific account. Use this to see spending/income history for a particular bank account, credit card, or expense account. Requires the account ID from list-accounts. Supports date range filtering and transaction type filtering.",
       inputSchema: {
         end: z.string().optional().describe("End date (YYYY-MM-DD)"),
         id: z.string().describe("The ID of the account"),
@@ -82,7 +102,7 @@ export const registerAccountTools = (
           type: args.type,
         },
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapTransactionArray);
     }
   );
 };

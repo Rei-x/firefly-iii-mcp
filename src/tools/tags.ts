@@ -4,14 +4,24 @@ import { z } from "zod";
 import type { Client } from "#client/client/types.gen";
 import { listTag, listTransactionByTag, storeTag } from "#client/sdk.gen";
 
-import { jsonResult } from "./shared/json-result";
+import { mappedApiResult } from "./shared/json-result";
+import {
+  mapTagArray,
+  mapTagSingle,
+  mapTransactionArray,
+} from "./shared/mappers";
 import { transactionTypeFilter } from "./shared/schemas";
 
 export const registerTagTools = (server: McpServer, fireflyClient: Client) => {
   server.registerTool(
     "list-tags",
     {
-      description: "List all tags from Firefly III",
+      annotations: {
+        idempotentHint: true,
+        readOnlyHint: true,
+      },
+      description:
+        "List all tags. Tags provide flexible cross-cutting labels for transactions (e.g. 'vacation', 'tax-deductible', 'reimbursable'). Use this to find tag names/IDs for list-transactions-by-tag.",
       inputSchema: {
         page: z
           .number()
@@ -25,14 +35,19 @@ export const registerTagTools = (server: McpServer, fireflyClient: Client) => {
         client: fireflyClient,
         query: { page: args.page },
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapTagArray);
     }
   );
 
   server.registerTool(
     "store-tag",
     {
-      description: "Create a new tag in Firefly III",
+      annotations: {
+        idempotentHint: false,
+        readOnlyHint: false,
+      },
+      description:
+        "Create a new tag. Tags can then be attached to transactions via store-transaction or update-transaction using the tags array.",
       inputSchema: {
         description: z.string().optional().describe("Description of the tag"),
         tag: z.string().describe("The tag name"),
@@ -44,14 +59,19 @@ export const registerTagTools = (server: McpServer, fireflyClient: Client) => {
         body: { description: args.description, tag: args.tag },
         client: fireflyClient,
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapTagSingle);
     }
   );
 
   server.registerTool(
     "list-transactions-by-tag",
     {
-      description: "List transactions for a specific tag",
+      annotations: {
+        idempotentHint: true,
+        readOnlyHint: true,
+      },
+      description:
+        "List transactions tagged with a specific tag. Accepts either the tag name or tag ID. Supports date range and transaction type filtering.",
       inputSchema: {
         end: z.string().optional().describe("End date (YYYY-MM-DD)"),
         page: z
@@ -75,7 +95,7 @@ export const registerTagTools = (server: McpServer, fireflyClient: Client) => {
           type: args.type,
         },
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapTransactionArray);
     }
   );
 };

@@ -11,7 +11,8 @@ import {
   updateTransaction,
 } from "#client/sdk.gen";
 
-import { jsonResult } from "./shared/json-result";
+import { jsonResult, mappedApiResult } from "./shared/json-result";
+import { mapTransactionArray, mapTransactionSingle } from "./shared/mappers";
 import {
   transactionTypeFilter,
   transactionTypeProperty,
@@ -24,7 +25,12 @@ export const registerTransactionTools = (
   server.registerTool(
     "list-transactions",
     {
-      description: "List all transactions from Firefly III",
+      annotations: {
+        idempotentHint: true,
+        readOnlyHint: true,
+      },
+      description:
+        "List all transactions from Firefly III. Use date filters (start/end) to narrow results — without them, returns the most recent 50 transactions. Use type filter to show only withdrawals, deposits, or transfers.",
       inputSchema: {
         end: z.string().optional().describe("End date (YYYY-MM-DD)"),
         page: z
@@ -46,14 +52,19 @@ export const registerTransactionTools = (
           type: args.type,
         },
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapTransactionArray);
     }
   );
 
   server.registerTool(
     "get-transaction",
     {
-      description: "Get a single transaction by ID from Firefly III",
+      annotations: {
+        idempotentHint: true,
+        readOnlyHint: true,
+      },
+      description:
+        "Get full details of a single transaction by its ID, including all splits, tags, notes, and foreign currency info.",
       inputSchema: {
         id: z.string().describe("The ID of the transaction"),
       },
@@ -64,21 +75,40 @@ export const registerTransactionTools = (
         client: fireflyClient,
         path: { id: args.id },
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapTransactionSingle);
     }
   );
 
   server.registerTool(
     "search-transactions",
     {
-      description:
-        "Full-text search for transactions in Firefly III. Uses the Firefly III search syntax.",
+      annotations: {
+        idempotentHint: true,
+        readOnlyHint: true,
+      },
+      description: `Search for transactions using Firefly III query syntax. Supports free-text search and field-specific modifiers.
+
+Examples:
+- "groceries" — matches description containing "groceries"
+- "amount:50" — transactions with amount 50
+- "source:Checking" — from a specific source account
+- "destination:Amazon" — to a specific destination
+- "category:Food" — in a specific category
+- "tag:vacation" — with a specific tag
+- "date_after:2025-01-01" — after a date
+- "date_before:2025-12-31" — before a date
+- "type:withdrawal" — only withdrawals
+- Combine modifiers: "category:Food date_after:2025-01-01"`,
       inputSchema: {
         page: z
           .number()
           .optional()
           .describe("Page number (default pagination is 50 items per page)"),
-        query: z.string().describe("The search query"),
+        query: z
+          .string()
+          .describe(
+            "Search query using Firefly III syntax (free text or field:value modifiers)"
+          ),
       },
       title: "Search Transactions",
     },
@@ -87,14 +117,25 @@ export const registerTransactionTools = (
         client: fireflyClient,
         query: { page: args.page, query: args.query },
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapTransactionArray);
     }
   );
 
   server.registerTool(
     "store-transaction",
     {
-      description: "Create a new transaction in Firefly III",
+      annotations: {
+        idempotentHint: false,
+        readOnlyHint: false,
+      },
+      description: `Create a new transaction in Firefly III.
+
+Transaction type determines which accounts to provide:
+- "withdrawal" (expense): source_id/source_name = your asset account (e.g. "Checking"), destination_name = merchant/payee (auto-created if new)
+- "deposit" (income): source_name = income source (auto-created if new), destination_id/destination_name = your asset account
+- "transfer": source_id/source_name = origin asset account, destination_id/destination_name = target asset account
+
+You can use either ID or name for accounts. Names are matched or auto-created.`,
       inputSchema: {
         amount: z.string().describe("Amount of the transaction"),
         budget_name: z.string().optional().describe("Budget name"),
@@ -162,14 +203,19 @@ export const registerTransactionTools = (
         },
         client: fireflyClient,
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapTransactionSingle);
     }
   );
 
   server.registerTool(
     "update-transaction",
     {
-      description: "Update an existing transaction in Firefly III",
+      annotations: {
+        idempotentHint: true,
+        readOnlyHint: false,
+      },
+      description:
+        "Update an existing transaction in Firefly III. Only provide the fields you want to change — omitted fields remain unchanged. Use get-transaction first to see current values.",
       inputSchema: {
         amount: z.string().optional().describe("Amount of the transaction"),
         budget_name: z.string().optional().describe("Budget name"),
@@ -223,14 +269,20 @@ export const registerTransactionTools = (
         client: fireflyClient,
         path: { id },
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapTransactionSingle);
     }
   );
 
   server.registerTool(
     "delete-transaction",
     {
-      description: "Delete a transaction by ID from Firefly III",
+      annotations: {
+        destructiveHint: true,
+        idempotentHint: true,
+        readOnlyHint: false,
+      },
+      description:
+        "Permanently delete a transaction by ID. This action cannot be undone. Use get-transaction first to verify you have the correct transaction.",
       inputSchema: {
         id: z.string().describe("The ID of the transaction to delete"),
       },

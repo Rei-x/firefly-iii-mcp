@@ -8,7 +8,8 @@ import {
   insightIncomeCategory,
 } from "#client/sdk.gen";
 
-import { jsonResult } from "./shared/json-result";
+import { mappedApiResult } from "./shared/json-result";
+import { mapBasicSummary, mapInsightGroup } from "./shared/mappers";
 
 export const registerInsightTools = (
   server: McpServer,
@@ -17,8 +18,12 @@ export const registerInsightTools = (
   server.registerTool(
     "get-summary",
     {
+      annotations: {
+        idempotentHint: true,
+        readOnlyHint: true,
+      },
       description:
-        "Get a basic financial summary (income, expenses, balance) for a date range",
+        "Get a high-level financial summary for a date range: total income, total expenses, net balance, and leftover per currency. Use this as a starting point before drilling into category breakdowns with insight-expense-category or insight-income-category.",
       inputSchema: {
         currency_code: z
           .string()
@@ -38,14 +43,19 @@ export const registerInsightTools = (
           start: args.start,
         },
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapBasicSummary);
     }
   );
 
   server.registerTool(
     "insight-expense-category",
     {
-      description: "Get expense breakdown by category for a date range",
+      annotations: {
+        idempotentHint: true,
+        readOnlyHint: true,
+      },
+      description:
+        "Get expense totals broken down by category for a date range. Shows how much was spent in each category. Optionally filter to specific category IDs. Use list-categories first to find category IDs if needed.",
       inputSchema: {
         categories: z
           .array(z.number())
@@ -65,14 +75,19 @@ export const registerInsightTools = (
           start: args.start,
         },
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapInsightGroup);
     }
   );
 
   server.registerTool(
     "insight-income-category",
     {
-      description: "Get income breakdown by category for a date range",
+      annotations: {
+        idempotentHint: true,
+        readOnlyHint: true,
+      },
+      description:
+        "Get income totals broken down by category for a date range. Shows how much was earned in each category. Optionally filter to specific category IDs. Use list-categories first to find category IDs if needed.",
       inputSchema: {
         categories: z
           .array(z.number())
@@ -92,7 +107,7 @@ export const registerInsightTools = (
           start: args.start,
         },
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapInsightGroup);
     }
   );
 };

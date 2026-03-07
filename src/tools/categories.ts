@@ -9,7 +9,12 @@ import {
   updateCategory,
 } from "#client/sdk.gen";
 
-import { jsonResult } from "./shared/json-result";
+import { mappedApiResult } from "./shared/json-result";
+import {
+  mapCategoryArray,
+  mapCategorySingle,
+  mapTransactionArray,
+} from "./shared/mappers";
 import { transactionTypeFilter } from "./shared/schemas";
 
 export const registerCategoryTools = (
@@ -19,7 +24,12 @@ export const registerCategoryTools = (
   server.registerTool(
     "list-categories",
     {
-      description: "List all categories from Firefly III",
+      annotations: {
+        idempotentHint: true,
+        readOnlyHint: true,
+      },
+      description:
+        "List all spending/income categories. Returns category IDs, names, and spent/earned totals per currency. Use this to find category IDs needed by list-transactions-by-category and insight tools.",
       inputSchema: {
         page: z
           .number()
@@ -33,14 +43,19 @@ export const registerCategoryTools = (
         client: fireflyClient,
         query: { page: args.page },
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapCategoryArray);
     }
   );
 
   server.registerTool(
     "store-category",
     {
-      description: "Create a new category in Firefly III",
+      annotations: {
+        idempotentHint: false,
+        readOnlyHint: false,
+      },
+      description:
+        "Create a new spending/income category. Categories are used to classify transactions (e.g. Food, Transport, Salary). Note: categories are also auto-created when used in store-transaction with category_name.",
       inputSchema: {
         name: z.string().describe("Name of the category"),
         notes: z.string().optional().describe("Notes for the category"),
@@ -52,14 +67,19 @@ export const registerCategoryTools = (
         body: { name: args.name, notes: args.notes },
         client: fireflyClient,
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapCategorySingle);
     }
   );
 
   server.registerTool(
     "update-category",
     {
-      description: "Update an existing category in Firefly III",
+      annotations: {
+        idempotentHint: true,
+        readOnlyHint: false,
+      },
+      description:
+        "Rename a category or update its notes. Use list-categories first to find the category ID.",
       inputSchema: {
         id: z.string().describe("The ID of the category to update"),
         name: z.string().describe("New name of the category"),
@@ -73,14 +93,19 @@ export const registerCategoryTools = (
         client: fireflyClient,
         path: { id: args.id },
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapCategorySingle);
     }
   );
 
   server.registerTool(
     "list-transactions-by-category",
     {
-      description: "List transactions for a specific category",
+      annotations: {
+        idempotentHint: true,
+        readOnlyHint: true,
+      },
+      description:
+        "List transactions assigned to a specific category. Requires the category ID from list-categories. Use date range filters to scope results and type filter to show only withdrawals, deposits, or transfers.",
       inputSchema: {
         end: z.string().optional().describe("End date (YYYY-MM-DD)"),
         id: z.string().describe("The ID of the category"),
@@ -104,7 +129,7 @@ export const registerCategoryTools = (
           type: args.type,
         },
       });
-      return jsonResult(result.data);
+      return mappedApiResult(result, mapTransactionArray);
     }
   );
 };
