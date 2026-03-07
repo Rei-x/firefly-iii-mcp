@@ -1,7 +1,12 @@
 {
   "compilerOptions": {
     // Environment setup & latest features
-    "types": ["@cloudflare/workers-types", "@types/bun"],
+    "types": [
+      "@cloudflare/workers-types",
+      "@cloudflare/vitest-pool-workers",
+      "vitest/globals",
+      "@types/bun"
+    ],
     "lib": ["ESNext"],
     "target": "ESNext",
     "module": "ESNext",

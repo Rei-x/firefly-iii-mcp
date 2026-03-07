@@ -1,30 +1,25 @@
-import { describe, expect, test } from "bun:test";
-
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { env } from "cloudflare:test";
 
-import { createApp } from "./app";
+// eslint-disable-next-line import/no-relative-parent-imports
+import { createApp } from "../src/app";
 
-const testEnv = {
-  FIREFLY_PAT: process.env.FIREFLY_PAT ?? "",
-  FIREFLY_URL: process.env.FIREFLY_URL ?? "",
-};
+const app = createApp();
 
 const connectMcpClient = async () => {
-  const app = createApp();
   const client = new Client({ name: "test-client", version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(
     new URL("http://localhost/mcp"),
     {
-      // eslint-disable-next-line require-await
-      fetch: async (url, init) => {
-        const req = new Request(url as string, init);
-        return app.fetch(req, testEnv);
+      fetch: (url, init) => {
+        const req = new Request(url as string, init as RequestInit);
+        return Promise.resolve(app.fetch(req, env));
       },
     }
   );
   await client.connect(transport);
-  return { app, client };
+  return client;
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -34,11 +29,11 @@ const parseToolResult = (result: any) => {
   return JSON.parse(content.text);
 };
 
-describe("MCP Server — handshake & schema", () => {
-  test("initialize handshake returns server info", async () => {
-    const { client } = await connectMcpClient();
+describe("mcp server — handshake & schema", () => {
+  it("initialize handshake returns server info", async () => {
+    const client = await connectMcpClient();
 
-    expect(client.getServerVersion()).toEqual({
+    expect(client.getServerVersion()).toStrictEqual({
       name: "firefly-iii",
       version: "1.0.0",
     });
@@ -46,12 +41,12 @@ describe("MCP Server — handshake & schema", () => {
     await client.close();
   });
 
-  test("lists available tools — accounts schema", async () => {
-    const { client } = await connectMcpClient();
+  it("lists available tools — accounts schema", async () => {
+    const client = await connectMcpClient();
     const { tools } = await client.listTools();
 
     const names = tools.map((t) => t.name).toSorted();
-    expect(names).toEqual([
+    expect(names).toStrictEqual([
       "delete-transaction",
       "get-account",
       "get-summary",
@@ -81,8 +76,8 @@ describe("MCP Server — handshake & schema", () => {
     await client.close();
   });
 
-  test("lists available tools — transactions schema", async () => {
-    const { client } = await connectMcpClient();
+  it("lists available tools — transactions schema", async () => {
+    const client = await connectMcpClient();
     const { tools } = await client.listTools();
 
     const txTool = tools.find((t) => t.name === "list-transactions");
@@ -95,14 +90,14 @@ describe("MCP Server — handshake & schema", () => {
     await client.close();
   });
 
-  test("CORS headers reflect request origin", async () => {
-    const app = createApp();
-    const res = await app.fetch(
-      new Request("http://localhost/mcp", {
+  it("cors headers reflect request origin", async () => {
+    const res = await app.request(
+      "/mcp",
+      {
         headers: { Origin: "https://example.com" },
         method: "OPTIONS",
-      }),
-      testEnv
+      },
+      env
     );
     expect(res.headers.get("access-control-allow-origin")).toBe(
       "https://example.com"
@@ -110,19 +105,15 @@ describe("MCP Server — handshake & schema", () => {
     expect(res.headers.get("access-control-allow-methods")).toContain("POST");
   });
 
-  test("non-MCP routes return 404", async () => {
-    const app = createApp();
-    const res = await app.fetch(
-      new Request("http://localhost/unknown"),
-      testEnv
-    );
+  it("non-MCP routes return 404", async () => {
+    const res = await app.request("/unknown", {}, env);
     expect(res.status).toBe(404);
   });
 });
 
-describe("MCP Server — annotations", () => {
-  test("read-only tools have readOnlyHint annotation", async () => {
-    const { client } = await connectMcpClient();
+describe("mcp server — annotations", () => {
+  it("read-only tools have readOnlyHint annotation", async () => {
+    const client = await connectMcpClient();
     const { tools } = await client.listTools();
 
     for (const name of [
@@ -142,31 +133,31 @@ describe("MCP Server — annotations", () => {
     ]) {
       expect(
         tools.find((t) => t.name === name)?.annotations?.readOnlyHint
-      ).toBe(true);
+      ).toBeTruthy();
     }
 
     await client.close();
   });
 
-  test("destructive/mutating tools have correct annotations", async () => {
-    const { client } = await connectMcpClient();
+  it("destructive/mutating tools have correct annotations", async () => {
+    const client = await connectMcpClient();
     const { tools } = await client.listTools();
 
     const deleteTool = tools.find((t) => t.name === "delete-transaction");
-    expect(deleteTool?.annotations?.destructiveHint).toBe(true);
-    expect(deleteTool?.annotations?.readOnlyHint).toBe(false);
+    expect(deleteTool?.annotations?.destructiveHint).toBeTruthy();
+    expect(deleteTool?.annotations?.readOnlyHint).toBeFalsy();
 
     const storeTool = tools.find((t) => t.name === "store-transaction");
-    expect(storeTool?.annotations?.readOnlyHint).toBe(false);
-    expect(storeTool?.annotations?.idempotentHint).toBe(false);
+    expect(storeTool?.annotations?.readOnlyHint).toBeFalsy();
+    expect(storeTool?.annotations?.idempotentHint).toBeFalsy();
 
     await client.close();
   });
 });
 
-describe("MCP Server — tool invocations", () => {
-  test("list-accounts returns real data", async () => {
-    const { client } = await connectMcpClient();
+describe("mcp server — tool invocations", () => {
+  it("list-accounts returns real data", async () => {
+    const client = await connectMcpClient();
     const result = await client.callTool({
       arguments: {},
       name: "list-accounts",
@@ -175,14 +166,14 @@ describe("MCP Server — tool invocations", () => {
     expect(result.content).toHaveLength(1);
     const parsed = parseToolResult(result);
     expect(parsed).toHaveProperty("data");
-    expect(Array.isArray(parsed.data)).toBe(true);
+    expect(Array.isArray(parsed.data)).toBeTruthy();
     expect(parsed).toHaveProperty("pagination");
 
     await client.close();
   });
 
-  test("list-accounts with type filter", async () => {
-    const { client } = await connectMcpClient();
+  it("list-accounts with type filter", async () => {
+    const client = await connectMcpClient();
     const result = await client.callTool({
       arguments: { type: "asset" },
       name: "list-accounts",
@@ -190,13 +181,13 @@ describe("MCP Server — tool invocations", () => {
 
     const parsed = parseToolResult(result);
     expect(parsed).toHaveProperty("data");
-    expect(Array.isArray(parsed.data)).toBe(true);
+    expect(Array.isArray(parsed.data)).toBeTruthy();
 
     await client.close();
   });
 
-  test("list-transactions returns real data", async () => {
-    const { client } = await connectMcpClient();
+  it("list-transactions returns real data", async () => {
+    const client = await connectMcpClient();
     const result = await client.callTool({
       arguments: { page: 1 },
       name: "list-transactions",
@@ -209,8 +200,8 @@ describe("MCP Server — tool invocations", () => {
     await client.close();
   });
 
-  test("list-transactions with filters", async () => {
-    const { client } = await connectMcpClient();
+  it("list-transactions with filters", async () => {
+    const client = await connectMcpClient();
     const result = await client.callTool({
       arguments: {
         end: "2026-03-07",
