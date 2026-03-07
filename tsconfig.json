@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     // Environment setup & latest features
+    "types": ["@cloudflare/workers-types", "@types/bun"],
     "lib": ["ESNext"],
     "target": "ESNext",
     "module": "ESNext",
@@ -13,6 +14,11 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
+
+    // Path aliases
+    "paths": {
+      "#client/*": ["./src/client/*"]
+    },
 
     // Best practices
     "strict": true,

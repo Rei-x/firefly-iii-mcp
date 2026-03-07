@@ -5,15 +5,21 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 
 import { createApp } from "./app";
 
+const testEnv = {
+  FIREFLY_PAT: process.env.FIREFLY_PAT ?? "",
+  FIREFLY_URL: process.env.FIREFLY_URL ?? "",
+};
+
 const connectMcpClient = async () => {
   const app = createApp();
   const client = new Client({ name: "test-client", version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(
     new URL("http://localhost/mcp"),
     {
-      fetch: (url, init) => {
+      // eslint-disable-next-line require-await
+      fetch: async (url, init) => {
         const req = new Request(url as string, init);
-        return app.fetch(req);
+        return app.fetch(req, testEnv);
       },
     }
   );
@@ -45,7 +51,27 @@ describe("MCP Server", () => {
     const { tools } = await client.listTools();
 
     const names = tools.map((t) => t.name).toSorted();
-    expect(names).toEqual(["list-accounts", "list-transactions"]);
+    expect(names).toEqual([
+      "delete-transaction",
+      "get-account",
+      "get-summary",
+      "get-transaction",
+      "insight-expense-category",
+      "insight-income-category",
+      "list-accounts",
+      "list-categories",
+      "list-tags",
+      "list-transactions",
+      "list-transactions-by-account",
+      "list-transactions-by-category",
+      "list-transactions-by-tag",
+      "search-transactions",
+      "store-category",
+      "store-tag",
+      "store-transaction",
+      "update-category",
+      "update-transaction",
+    ]);
 
     const accountsTool = tools.find((t) => t.name === "list-accounts");
     expect(accountsTool?.title).toBe("List Accounts");
@@ -132,7 +158,8 @@ describe("MCP Server", () => {
   test("CORS headers are present on OPTIONS", async () => {
     const app = createApp();
     const res = await app.fetch(
-      new Request("http://localhost/mcp", { method: "OPTIONS" })
+      new Request("http://localhost/mcp", { method: "OPTIONS" }),
+      testEnv
     );
     expect(res.headers.get("access-control-allow-origin")).toBe("*");
     expect(res.headers.get("access-control-allow-methods")).toContain("POST");
@@ -140,7 +167,10 @@ describe("MCP Server", () => {
 
   test("non-MCP routes return 404", async () => {
     const app = createApp();
-    const res = await app.fetch(new Request("http://localhost/unknown"));
+    const res = await app.fetch(
+      new Request("http://localhost/unknown"),
+      testEnv
+    );
     expect(res.status).toBe(404);
   });
 });
