@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { Context } from "hono";
@@ -32,6 +34,7 @@ export const createApp = () => {
     "/*",
     cors({
       allowHeaders: [
+        "Authorization",
         "Content-Type",
         "mcp-session-id",
         "Last-Event-ID",
@@ -54,8 +57,31 @@ export const createApp = () => {
     return transport.handleRequest(c.req.raw);
   };
 
-  app.all("/mcp", mcpHandler);
-  app.all("/", mcpHandler);
-
+  app.all("/mcp", (c): Response | Promise<Response> => {
+    const localDev =
+      c.env.MCP_DEV_MODE === "true" &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(new URL(c.req.url).hostname);
+    const expected = c.env.MCP_AUTH_TOKEN;
+    const authorization = c.req.header("Authorization");
+    const supplied =
+      authorization?.startsWith("Bearer ") === true
+        ? authorization.slice(7)
+        : undefined;
+    const authenticated =
+      expected !== undefined &&
+      expected !== "" &&
+      supplied !== undefined &&
+      supplied !== "" &&
+      new TextEncoder().encode(expected).length ===
+        new TextEncoder().encode(supplied).length &&
+      timingSafeEqual(
+        new TextEncoder().encode(expected),
+        new TextEncoder().encode(supplied)
+      );
+    if (!authenticated && !localDev) {
+      return c.json({ error: "unauthorized" }, 401);
+    }
+    return mcpHandler(c);
+  });
   return app;
 };

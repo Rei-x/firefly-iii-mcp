@@ -1,21 +1,35 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { env } from "cloudflare:test";
+import { env as workerEnv } from "cloudflare:test";
 
 import { createApp } from "@/app";
 
+const env = { ...workerEnv, MCP_DEV_MODE: "true" };
 const app = createApp();
 
-const connectMcpClient = async () => {
+type ProvidedEnv = typeof env;
+
+const connectMcpClient = async (
+  options: { env?: ProvidedEnv; path?: string; token?: string } = {}
+) => {
+  const targetPath = options.path ?? "/mcp";
+  const targetEnv = options.env ?? env;
   const client = new Client({ name: "test-client", version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(
-    new URL("http://localhost/mcp"),
+    new URL(`http://localhost${targetPath}`),
     {
       fetch: async (url, init) => {
-        const res = await app.fetch(new Request(String(url), init ?? {}), env);
+        const res = await app.fetch(
+          new Request(String(url), init ?? {}),
+          targetEnv
+        );
         return res;
       },
+      requestInit:
+        options.token === undefined
+          ? undefined
+          : { headers: { Authorization: `Bearer ${options.token}` } },
     }
   );
   await client.connect(transport);
@@ -139,6 +153,67 @@ describe("mcp server — handshake & schema", () => {
   it("non-MCP routes return 404", async () => {
     const res = await app.request("/unknown", {}, env);
     expect(res.status).toBe(404);
+  });
+});
+
+describe("mcp server — backend bearer auth", () => {
+  const SECRET = "test-backend-secret";
+  const envWithToken = {
+    ...env,
+    MCP_AUTH_TOKEN: SECRET,
+    MCP_DEV_MODE: "false",
+  };
+
+  it("denies missing credentials", async () => {
+    const response = await app.request(
+      "/mcp",
+      { method: "POST" },
+      envWithToken
+    );
+    expect(response.status).toBe(401);
+  });
+
+  it("denies invalid credentials", async () => {
+    const response = await app.request(
+      "/mcp",
+      { headers: { Authorization: "Bearer wrong" }, method: "POST" },
+      envWithToken
+    );
+    expect(response.status).toBe(401);
+  });
+
+  it("accepts the backend bearer credential", async () => {
+    const client = await connectMcpClient({ env: envWithToken, token: SECRET });
+    expect(client.getServerVersion()?.name).toBe("firefly-iii");
+    await client.close();
+  });
+
+  it("removes root and secret-in-URL routes", async () => {
+    for (const path of ["/", `/${SECRET}/mcp`]) {
+      const response = await app.request(
+        path,
+        { method: "POST" },
+        envWithToken
+      );
+      expect(response.status).toBe(404);
+    }
+  });
+
+  it("fails closed without a configured secret", async () => {
+    const response = await app.request(
+      "/mcp",
+      { method: "POST" },
+      { ...env, MCP_AUTH_TOKEN: "", MCP_DEV_MODE: "false" }
+    );
+    expect(response.status).toBe(401);
+  });
+
+  it("never enables anonymous dev access on a public hostname", async () => {
+    const response = await app.fetch(
+      new Request("https://public.example/mcp", { method: "POST" }),
+      env
+    );
+    expect(response.status).toBe(401);
   });
 });
 
