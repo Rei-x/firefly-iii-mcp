@@ -1,4 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import type { Client } from "@/client/client/types.gen";
@@ -30,12 +30,12 @@ export const registerCategoryTools = (
       },
       description:
         "List all spending/income categories. Returns category IDs, names, and spent/earned totals per currency. Use this to find category IDs needed by list-transactions-by-category and insight tools.",
-      inputSchema: {
+      inputSchema: z.object({
         page: z
           .number()
           .optional()
           .describe("Page number (default pagination is 50 items per page)"),
-      },
+      }),
       title: "List Categories",
     },
     async (args) => {
@@ -56,10 +56,10 @@ export const registerCategoryTools = (
       },
       description:
         "Create a new spending/income category. Categories are used to classify transactions (e.g. Food, Transport, Salary). Note: categories are also auto-created when used in store-transaction with category_name.",
-      inputSchema: {
+      inputSchema: z.object({
         name: z.string().describe("Name of the category"),
         notes: z.string().optional().describe("Notes for the category"),
-      },
+      }),
       title: "Store Category",
     },
     async (args) => {
@@ -80,11 +80,11 @@ export const registerCategoryTools = (
       },
       description:
         "Rename a category or update its notes. Use list-categories first to find the category ID.",
-      inputSchema: {
+      inputSchema: z.object({
         id: z.string().describe("The ID of the category to update"),
         name: z.string().describe("New name of the category"),
         notes: z.string().optional().describe("Notes for the category"),
-      },
+      }),
       title: "Update Category",
     },
     async (args) => {
@@ -106,7 +106,7 @@ export const registerCategoryTools = (
       },
       description:
         "List transactions assigned to a specific category. Requires the category ID from list-categories. Use date range filters to scope results and type filter to show only withdrawals, deposits, or transfers.",
-      inputSchema: {
+      inputSchema: z.object({
         end: z.string().optional().describe("End date (YYYY-MM-DD)"),
         id: z.string().describe("The ID of the category"),
         page: z
@@ -115,7 +115,7 @@ export const registerCategoryTools = (
           .describe("Page number (default pagination is 50 items per page)"),
         start: z.string().optional().describe("Start date (YYYY-MM-DD)"),
         type: transactionTypeFilter,
-      },
+      }),
       title: "List Transactions by Category",
     },
     async (args) => {

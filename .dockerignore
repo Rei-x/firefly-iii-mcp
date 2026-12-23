@@ -1,9 +1,7 @@
-.git
-.github
-.wrangler
-.env
-.env.*
-.dev.vars
-node_modules
-dist
-coverage
+# Only what the build copies.
+*
+!package.json
+!bun.lock
+!tsconfig.json
+!src
+src/test

@@ -1,4 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import type { Client } from "@/client/client/types.gen";
@@ -29,13 +29,13 @@ export const registerAccountTools = (
       },
       description:
         "List financial accounts (checking, savings, credit cards, loans, expense accounts, etc.). Use this to find account IDs needed by other tools, or to get current balances. Supports filtering by account type. Returns paginated results (50 per page).",
-      inputSchema: {
+      inputSchema: z.object({
         page: z
           .number()
           .optional()
           .describe("Page number (default pagination is 50 items per page)"),
         type: accountTypeFilter,
-      },
+      }),
       title: "List Accounts",
     },
     async (args) => {
@@ -56,9 +56,9 @@ export const registerAccountTools = (
       },
       description:
         "Get detailed information about a single account by its ID, including current balance, currency, type, and account role. Use list-accounts first to find the account ID.",
-      inputSchema: {
+      inputSchema: z.object({
         id: z.string().describe("The ID of the account"),
-      },
+      }),
       title: "Get Account",
     },
     async (args) => {
@@ -79,7 +79,7 @@ export const registerAccountTools = (
       },
       description:
         "List transactions for a specific account. Use this to see spending/income history for a particular bank account, credit card, or expense account. Requires the account ID from list-accounts. Supports date range filtering and transaction type filtering.",
-      inputSchema: {
+      inputSchema: z.object({
         end: z.string().optional().describe("End date (YYYY-MM-DD)"),
         id: z.string().describe("The ID of the account"),
         page: z
@@ -88,7 +88,7 @@ export const registerAccountTools = (
           .describe("Page number (default pagination is 50 items per page)"),
         start: z.string().optional().describe("Start date (YYYY-MM-DD)"),
         type: transactionTypeFilter,
-      },
+      }),
       title: "List Transactions by Account",
     },
     async (args) => {

@@ -245,6 +245,18 @@ describe("mcp server — annotations", () => {
     await client.close();
   });
 
+  it("every tool says whether it reads or writes", async () => {
+    const client = await connectMcpClient();
+    const { tools } = await client.listTools();
+
+    const unmarked = tools.filter(
+      ({ annotations }) => typeof annotations?.readOnlyHint !== "boolean"
+    );
+    expect(unmarked.map((t) => t.name)).toStrictEqual([]);
+
+    await client.close();
+  });
+
   it("destructive/mutating tools have correct annotations", async () => {
     const client = await connectMcpClient();
     const { tools } = await client.listTools();

@@ -1,4 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import type { Client } from "@/client/client/types.gen";
@@ -35,7 +35,7 @@ export const registerTransactionTools = (
       },
       description:
         "List all transactions from Firefly III. Use date filters (start/end) to narrow results — without them, returns the most recent 50 transactions. Use type filter to show only withdrawals, deposits, or transfers.",
-      inputSchema: {
+      inputSchema: z.object({
         end: z.string().optional().describe("End date (YYYY-MM-DD)"),
         page: z
           .number()
@@ -43,7 +43,7 @@ export const registerTransactionTools = (
           .describe("Page number (default pagination is 50 items per page)"),
         start: z.string().optional().describe("Start date (YYYY-MM-DD)"),
         type: transactionTypeFilter,
-      },
+      }),
       title: "List Transactions",
     },
     async (args) => {
@@ -69,9 +69,9 @@ export const registerTransactionTools = (
       },
       description:
         "Get full details of a single transaction by its ID, including all splits, tags, notes, and foreign currency info.",
-      inputSchema: {
+      inputSchema: z.object({
         id: z.string().describe("The ID of the transaction"),
-      },
+      }),
       title: "Get Transaction",
     },
     async (args) => {
@@ -103,7 +103,7 @@ Examples:
 - "date_before:2025-12-31" — before a date
 - "type:withdrawal" — only withdrawals
 - Combine modifiers: "category:Food date_after:2025-01-01"`,
-      inputSchema: {
+      inputSchema: z.object({
         page: z
           .number()
           .optional()
@@ -113,7 +113,7 @@ Examples:
           .describe(
             "Search query using Firefly III syntax (free text or field:value modifiers)"
           ),
-      },
+      }),
       title: "Search Transactions",
     },
     async (args) => {
@@ -140,7 +140,7 @@ Transaction type determines which accounts to provide:
 - "transfer": source_id/source_name = origin asset account, destination_id/destination_name = target asset account
 
 You can use either ID or name for accounts. Names are matched or auto-created.`,
-      inputSchema: {
+      inputSchema: z.object({
         amount: z.string().describe("Amount of the transaction"),
         budget_name: z.string().optional().describe("Budget name"),
         category_name: z
@@ -179,7 +179,7 @@ You can use either ID or name for accounts. Names are matched or auto-created.`,
           .describe("Name of the source account (auto-created for deposits)"),
         tags: z.array(z.string()).optional().describe("Array of tags"),
         type: transactionTypeProperty,
-      },
+      }),
       title: "Store Transaction",
     },
     async (args) => {
@@ -220,7 +220,7 @@ You can use either ID or name for accounts. Names are matched or auto-created.`,
       },
       description:
         "Update an existing transaction in Firefly III. Only provide the fields you want to change — omitted fields remain unchanged. Use get-transaction first to see current values.",
-      inputSchema: {
+      inputSchema: z.object({
         amount: z.string().optional().describe("Amount of the transaction"),
         budget_name: z.string().optional().describe("Budget name"),
         category_name: z.string().optional().describe("Category name"),
@@ -261,7 +261,7 @@ You can use either ID or name for accounts. Names are matched or auto-created.`,
           .describe("Name of the source account"),
         tags: z.array(z.string()).optional().describe("Array of tags"),
         type: transactionTypeProperty.optional(),
-      },
+      }),
       title: "Update Transaction",
     },
     async (args) => {
@@ -287,9 +287,9 @@ You can use either ID or name for accounts. Names are matched or auto-created.`,
       },
       description:
         "Permanently delete a transaction by ID. This action cannot be undone. Use get-transaction first to verify you have the correct transaction.",
-      inputSchema: {
+      inputSchema: z.object({
         id: z.string().describe("The ID of the transaction to delete"),
-      },
+      }),
       title: "Delete Transaction",
     },
     async (args) => {

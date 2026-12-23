@@ -1,4 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import type { Client } from "@/client/client/types.gen";
@@ -24,14 +24,14 @@ export const registerInsightTools = (
       },
       description:
         "Get a high-level financial summary for a date range: total income, total expenses, net balance, and leftover per currency. Use this as a starting point before drilling into category breakdowns with insight-expense-category or insight-income-category.",
-      inputSchema: {
+      inputSchema: z.object({
         currency_code: z
           .string()
           .optional()
           .describe("Currency code to filter by (e.g. EUR, USD)"),
         end: z.string().describe("End date (YYYY-MM-DD)"),
         start: z.string().describe("Start date (YYYY-MM-DD)"),
-      },
+      }),
       title: "Get Summary",
     },
     async (args) => {
@@ -56,14 +56,14 @@ export const registerInsightTools = (
       },
       description:
         "Get expense totals broken down by category for a date range. Shows how much was spent in each category. Optionally filter to specific category IDs. Use list-categories first to find category IDs if needed.",
-      inputSchema: {
+      inputSchema: z.object({
         categories: z
           .array(z.number())
           .optional()
           .describe("Array of category IDs to filter by"),
         end: z.string().describe("End date (YYYY-MM-DD)"),
         start: z.string().describe("Start date (YYYY-MM-DD)"),
-      },
+      }),
       title: "Insight: Expense by Category",
     },
     async (args) => {
@@ -88,14 +88,14 @@ export const registerInsightTools = (
       },
       description:
         "Get income totals broken down by category for a date range. Shows how much was earned in each category. Optionally filter to specific category IDs. Use list-categories first to find category IDs if needed.",
-      inputSchema: {
+      inputSchema: z.object({
         categories: z
           .array(z.number())
           .optional()
           .describe("Array of category IDs to filter by"),
         end: z.string().describe("End date (YYYY-MM-DD)"),
         start: z.string().describe("Start date (YYYY-MM-DD)"),
-      },
+      }),
       title: "Insight: Income by Category",
     },
     async (args) => {
