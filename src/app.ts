@@ -10,6 +10,8 @@ import { createClient } from "./client/client/client.gen";
 import type { Client } from "./client/client/types.gen";
 import type { AppEnv } from "./env";
 import { SERVER_INSTRUCTIONS } from "./instructions";
+import { brandFromEnv, createPages, wantsHtml } from "./kit/ui";
+import type { Brand } from "./kit/ui";
 import { registerAllTools } from "./tools";
 
 export const getServer = (fireflyClient: Client) => {
@@ -27,6 +29,8 @@ export const getServer = (fireflyClient: Client) => {
 
   return server;
 };
+
+const BRAND: Brand = { icon: "wallet", name: "Firefly III MCP" };
 
 export const createApp = () => {
   const app = new Hono<AppEnv>();
@@ -87,5 +91,12 @@ export const createApp = () => {
     }
     return mcpHandler(c);
   });
+
+  app.notFound((c) =>
+    wantsHtml(c.req.raw)
+      ? c.html(createPages(brandFromEnv(c.env, BRAND)).notFound(), 404)
+      : c.text("404 Not Found", 404)
+  );
+
   return app;
 };

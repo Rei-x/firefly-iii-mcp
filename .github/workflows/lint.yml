@@ -1,6 +1,7 @@
 name: Lint
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -18,4 +19,4 @@ jobs:
 
       - run: bun run check
 
-      - run: bunx vitest run -t 'handshake|backend bearer|annotations|api errors'
+      - run: bunx vitest run -t 'handshake|backend bearer|annotations|api errors|browser pages'

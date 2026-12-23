@@ -322,3 +322,20 @@ describe("mcp server — tool invocations", () => {
     await client.close();
   });
 });
+
+describe("browser pages", () => {
+  it("show a page without repeating the address, but only to browsers", async () => {
+    const path = "/backend-test-secret/mcp";
+    const browser = await app.request(
+      path,
+      { headers: { Accept: "text/html" } },
+      env
+    );
+    expect(browser.status).toBe(404);
+    const html = await browser.text();
+    expect(html).toContain("There is no page here");
+    expect(html).not.toContain("backend-test-secret");
+    const other = await app.request(path, {}, env);
+    await expect(other.text()).resolves.toBe("404 Not Found");
+  });
+});
