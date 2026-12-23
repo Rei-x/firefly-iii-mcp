@@ -17,9 +17,13 @@ export const authFor = (env: AuthEnv): Auth => {
   return auth;
 };
 
+/** MCP_DEV_MODE=true lets localhost in, but only when no token is set. */
+export const allowsLocalDev = (
+  env: Pick<Env, "MCP_AUTH_TOKEN" | "MCP_DEV_MODE">
+): boolean => env.MCP_DEV_MODE === "true" && (env.MCP_AUTH_TOKEN ?? "") === "";
+
 const isLocalDev = (request: Request, env: Env): boolean =>
-  env.MCP_DEV_MODE === "true" &&
-  (env.MCP_AUTH_TOKEN ?? "") === "" &&
+  allowsLocalDev(env) &&
   localhostAllowedHostnames().includes(new URL(request.url).hostname);
 
 /** Says who is calling. Wrong settings keep everyone out. */

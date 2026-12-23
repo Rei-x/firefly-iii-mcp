@@ -1,12 +1,15 @@
 import { createApp } from "./app";
-import { authFor } from "./auth";
+import { allowsLocalDev, authFor } from "./auth";
 import { AuthConfigError } from "./kit/auth";
 
-const env = { ...process.env, AUTH_MODE: process.env.AUTH_MODE };
+const { AUTH_MODE, MCP_DEV_MODE } = process.env;
+const env = { ...process.env, AUTH_MODE, MCP_DEV_MODE };
 
 // Stop here when the sign-in settings are wrong.
 try {
-  authFor(env);
+  if (!allowsLocalDev(env)) {
+    authFor(env);
+  }
 } catch (error) {
   if (!(error instanceof AuthConfigError)) {
     throw error;
