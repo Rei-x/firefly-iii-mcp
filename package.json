@@ -13,7 +13,7 @@
     "fix": "ultracite fix",
     "lint": "bunx ultracite check",
     "lint:fix": "bunx ultracite fix",
-    "smoke": "sh scripts/smoke.sh"
+    "smoke": "bun build src/server.ts --target bun --outfile dist/server.js && bun scripts/smoke.ts"
   },
   "dependencies": {
     "@hey-api/client-fetch": "0.13.1",
