@@ -20,3 +20,5 @@ jobs:
       - run: bun run check
 
       - run: bunx vitest run -t 'handshake|backend bearer|annotations|api errors|browser pages'
+
+      - run: bun run smoke

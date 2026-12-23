@@ -1,8 +1,10 @@
+import type { AuthEnv } from "./kit/auth";
+
 export interface AppEnv {
-  Bindings: {
+  Bindings: AuthEnv & {
     FIREFLY_PAT: string;
     FIREFLY_URL: string;
-    /** Explicit local development only; never opens a public hostname. */
+    /** Older name for AUTH_MODE=none on localhost. Ignored when a token is set. */
     MCP_DEV_MODE?: string;
     /** Name shown on the pages people see in the browser. */
     SERVER_NAME?: string;
@@ -10,7 +12,5 @@ export interface AppEnv {
     UI_HUE?: string;
     /** Language of the built-in pages: "en" or "pl". */
     UI_LANG?: string;
-    /** Backend credential, sent only as an Authorization bearer header. */
-    MCP_AUTH_TOKEN?: string;
   };
 }

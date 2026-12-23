@@ -1,4 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import type { Client } from "@/client/client/types.gen";
@@ -22,12 +22,12 @@ export const registerTagTools = (server: McpServer, fireflyClient: Client) => {
       },
       description:
         "List all tags. Tags provide flexible cross-cutting labels for transactions (e.g. 'vacation', 'tax-deductible', 'reimbursable'). Use this to find tag names/IDs for list-transactions-by-tag.",
-      inputSchema: {
+      inputSchema: z.object({
         page: z
           .number()
           .optional()
           .describe("Page number (default pagination is 50 items per page)"),
-      },
+      }),
       title: "List Tags",
     },
     async (args) => {
@@ -48,10 +48,10 @@ export const registerTagTools = (server: McpServer, fireflyClient: Client) => {
       },
       description:
         "Create a new tag. Tags can then be attached to transactions via store-transaction or update-transaction using the tags array.",
-      inputSchema: {
+      inputSchema: z.object({
         description: z.string().optional().describe("Description of the tag"),
         tag: z.string().describe("The tag name"),
-      },
+      }),
       title: "Store Tag",
     },
     async (args) => {
@@ -72,7 +72,7 @@ export const registerTagTools = (server: McpServer, fireflyClient: Client) => {
       },
       description:
         "List transactions tagged with a specific tag. Accepts either the tag name or tag ID. Supports date range and transaction type filtering.",
-      inputSchema: {
+      inputSchema: z.object({
         end: z.string().optional().describe("End date (YYYY-MM-DD)"),
         page: z
           .number()
@@ -81,7 +81,7 @@ export const registerTagTools = (server: McpServer, fireflyClient: Client) => {
         start: z.string().optional().describe("Start date (YYYY-MM-DD)"),
         tag: z.string().describe("Either the tag name or the tag ID"),
         type: transactionTypeFilter,
-      },
+      }),
       title: "List Transactions by Tag",
     },
     async (args) => {

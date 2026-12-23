@@ -1,11 +1,8 @@
-import { timingSafeEqual } from "node:crypto";
-
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import type { Context } from "hono";
+import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 
+import { authFor, check } from "./auth";
 import { createClient } from "./client/client/client.gen";
 import type { Client } from "./client/client/types.gen";
 import type { AppEnv } from "./env";
@@ -43,53 +40,33 @@ export const createApp = () => {
       allowHeaders: [
         "Authorization",
         "Content-Type",
-        "mcp-session-id",
-        "Last-Event-ID",
+        "mcp-method",
+        "mcp-name",
         "mcp-protocol-version",
       ],
-      allowMethods: ["GET", "POST", "DELETE", "OPTIONS"],
-      exposeHeaders: ["mcp-session-id", "mcp-protocol-version"],
+      allowMethods: ["GET", "POST", "OPTIONS"],
+      exposeHeaders: ["WWW-Authenticate"],
       origin: (origin) => origin,
     })
   );
 
-  const mcpHandler = async (c: Context<AppEnv>) => {
+  app.all("/mcp", async (c): Promise<Response> => {
+    const result = await check(c.req.raw, c.env);
+    if (!result.ok) {
+      return result.refusal;
+    }
     const fireflyClient = createClient({
       auth: c.env.FIREFLY_PAT,
       baseUrl: `${c.env.FIREFLY_URL}/api`,
       headers: { Accept: "application/json" },
     });
-    const transport = new WebStandardStreamableHTTPServerTransport();
-    const server = getServer(fireflyClient);
-    await server.connect(transport);
-    return transport.handleRequest(c.req.raw);
-  };
+    const mcp = createMcpHandler(() => getServer(fireflyClient));
+    return mcp.fetch(c.req.raw, { authInfo: result.caller });
+  });
 
-  app.all("/mcp", (c): Response | Promise<Response> => {
-    const localDev =
-      c.env.MCP_DEV_MODE === "true" &&
-      ["localhost", "127.0.0.1", "[::1]"].includes(new URL(c.req.url).hostname);
-    const expected = c.env.MCP_AUTH_TOKEN;
-    const authorization = c.req.header("Authorization");
-    const supplied =
-      authorization?.startsWith("Bearer ") === true
-        ? authorization.slice(7)
-        : undefined;
-    const authenticated =
-      expected !== undefined &&
-      expected !== "" &&
-      supplied !== undefined &&
-      supplied !== "" &&
-      new TextEncoder().encode(expected).length ===
-        new TextEncoder().encode(supplied).length &&
-      timingSafeEqual(
-        new TextEncoder().encode(expected),
-        new TextEncoder().encode(supplied)
-      );
-    if (!authenticated && !localDev) {
-      return c.json({ error: "unauthorized" }, 401);
-    }
-    return mcpHandler(c);
+  app.get("/.well-known/*", async (c, next) => {
+    const response = await authFor(c.env).routes?.(c.req.raw);
+    return response ?? next();
   });
 
   app.notFound((c) =>
