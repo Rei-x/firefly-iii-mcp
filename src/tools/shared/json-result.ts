@@ -41,15 +41,20 @@ const formatApiError = (result: {
   return `Firefly III API error: ${String(result.error)}`;
 };
 
+export const apiErrorResult = (result: {
+  error?: unknown;
+  response?: Response;
+}) => ({
+  content: [{ text: formatApiError(result), type: "text" as const }],
+  isError: true as const,
+});
+
 export const mappedApiResult = <T>(
   result: { data?: T; error?: unknown; response?: Response },
   mapper: (data: T) => unknown
 ) => {
   if (result.error !== undefined) {
-    return {
-      content: [{ text: formatApiError(result), type: "text" as const }],
-      isError: true as const,
-    };
+    return apiErrorResult(result);
   }
   if (result.data === undefined) {
     return jsonResult(null);

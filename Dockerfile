@@ -11,4 +11,7 @@ COPY src ./src
 
 EXPOSE 3000
 
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT}/health" || exit 1
+
 CMD ["bun", "src/server.ts"]
