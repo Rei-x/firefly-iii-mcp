@@ -11,7 +11,11 @@ import {
   updateTransaction,
 } from "@/client/sdk.gen";
 
-import { jsonResult, mappedApiResult } from "./shared/json-result";
+import {
+  apiErrorResult,
+  jsonResult,
+  mappedApiResult,
+} from "./shared/json-result";
 import { mapTransactionArray, mapTransactionSingle } from "./shared/mappers";
 import {
   transactionTypeFilter,
@@ -289,10 +293,13 @@ You can use either ID or name for accounts. Names are matched or auto-created.`,
       title: "Delete Transaction",
     },
     async (args) => {
-      await deleteTransaction({
+      const result = await deleteTransaction({
         client: fireflyClient,
         path: { id: args.id },
       });
+      if (result.error !== undefined) {
+        return apiErrorResult(result);
+      }
       return jsonResult({
         message: `Transaction ${args.id} deleted`,
         success: true,

@@ -30,6 +30,9 @@ export const getServer = (fireflyClient: Client) => {
 
 export const createApp = () => {
   const app = new Hono<AppEnv>();
+
+  app.get("/health", (c): Response => c.text("ok"));
+
   app.use(
     "/*",
     cors({
@@ -50,6 +53,7 @@ export const createApp = () => {
     const fireflyClient = createClient({
       auth: c.env.FIREFLY_PAT,
       baseUrl: `${c.env.FIREFLY_URL}/api`,
+      headers: { Accept: "application/json" },
     });
     const transport = new WebStandardStreamableHTTPServerTransport();
     const server = getServer(fireflyClient);
