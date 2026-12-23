@@ -20,3 +20,7 @@ access is accepted only for localhost/loopback request hosts.
 Run `bun run check` and `bunx vitest run -t 'handshake|backend bearer|annotations|api errors'`
 for checks that do not access financial records. The remaining integration tests
 read the configured Firefly instance.
+
+## License
+
+[MIT](LICENSE)
